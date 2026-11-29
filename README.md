@@ -30,7 +30,7 @@
 ## Kurulum
 
 ```bash
-git clone https://github.com/p0rygon/PORYOSINT-V1.0.git
+git clone https://github.com/p0rygon-py/PORYOSINT-V1.0.git
 cd poryosint
 
 python3 -m venv venv
