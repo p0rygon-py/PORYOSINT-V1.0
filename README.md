@@ -135,7 +135,7 @@ poryosint/
 
 ## Lisans
 
-Bu proje [MIT Lisansı](LICENSE) altında lisanslanmıştır.
+Bu yazılım ticari lisans altındadır. Geliştiricinin yazılı izni olmadan kaynak veya derlenmiş dosyaların kopyalanması, dağıtılması, tersine mühendislik (reverse engineering) yapılması veya yeniden satılması yasaktır. Detaylar için [LICENSE](LICENSE) dosyasına göz atabilirsiniz.
 
 ## Yasal Uyarı
 
