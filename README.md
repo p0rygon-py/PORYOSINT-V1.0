@@ -104,7 +104,7 @@ poryosint/
 ├── install.bat               # Windows 10 / 11 otomatik kurulum & başlatıcı
 ├── config.example.yaml       # Servis, yerel araç ve opsiyonel API yapılandırma şablonu
 ├── requirements.txt          # Python bağımlılıkları
-├── LICENSE                   # MIT Lisansı
+├── LICENSE                   # Ticari & Kapalı Kaynak Lisansı
 ├── .gitignore                # Git hariç tutma kuralları
 ├── KURULUM.txt               # Detaylı çoklu platform kurulum ve kullanım kılavuzu
 ├── assets/

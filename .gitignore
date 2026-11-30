@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# poryosint yerel yapılandırma, lisans kilidi, raporlar ve başlatıcı kısayolları
+config.yaml
+config.local.yaml
+core/.license_lock
+core/.pory_registry.dat
+reports/*
+!reports/.gitkeep
+pory
+pory.bat
