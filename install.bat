@@ -1,12 +1,17 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-:: 0. Windows surumunu chcp 65001 oncesinde saf CMD ile tespit et (Windows 7 findstr/pipe hatasini onler)
+:: 0. Windows 7 / 8 / 8.1 tespiti (chcp 65001 oncesinde + System32\tar.exe kontrolu ile %100 kesin tespit)
 set "IS_LEGACY_WIN=0"
 for /f "delims=" %%v in ('ver') do set "WIN_VER_RAW=%%v"
-if not "%WIN_VER_RAW: 6.1.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
-if not "%WIN_VER_RAW: 6.2.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
-if not "%WIN_VER_RAW: 6.3.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
+if not "%WIN_VER_RAW:6.1.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
+if not "%WIN_VER_RAW:6.2.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
+if not "%WIN_VER_RAW:6.3.=%"=="%WIN_VER_RAW%" set "IS_LEGACY_WIN=1"
+if not exist "%SystemRoot%\System32\tar.exe" set "IS_LEGACY_WIN=1"
+
+:: Windows 7/8 uzerinde TLS 1.1 ve TLS 1.2 protokollerini kullanici duzeyinde aktif et (Admin gerekmez)
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings" /v SecureProtocols /t REG_DWORD /d 2688 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp" /v DefaultSecureProtocols /t REG_DWORD /d 2560 /f >nul 2>&1
 
 chcp 65001 >nul 2>&1
 title poryosint v1.0 // Otomatik Kurulum ve Baslatici - dev: p0rygon ^& esrarcash
@@ -15,6 +20,7 @@ cd /d "%~dp0"
 
 set "REPO_URL=https://github.com/p0rygon-py/PORYOSINT-V1.0.git"
 set "PY_CMD="
+set "PORTABLE_PY=%~dp0py_portable\tools\python.exe"
 set "VENV_PY=%~dp0venv\Scripts\python.exe"
 
 :BANNER
@@ -37,6 +43,7 @@ echo [*] poryosint deposu indiriliyor: %REPO_URL%
 git clone "%REPO_URL%" poryosint
 if not exist "poryosint\poryosint.py" goto CLONE_FAIL
 cd /d "%~dp0poryosint"
+set "PORTABLE_PY=%CD%\py_portable\tools\python.exe"
 set "VENV_PY=%CD%\venv\Scripts\python.exe"
 echo [+] Proje dosyalari indirildi: %CD%
 goto CHECK_PYTHON
@@ -51,140 +58,154 @@ echo [-] Depo indirilemedi. Internet baglantinizi kontrol edin.
 pause
 exit /b 1
 
-:: 2. Python Tespiti — Kurulu degilse hic soru sormadan otomatik indir ve kur
+:: 2. Python Tespiti — Kurulu degilse MSI/Windows Update hatasina takilmayan resmi Portable Python paketini otomatik indir ve kur
 :CHECK_PYTHON
 call :DETECT_PYTHON
 if not "%PY_CMD%"=="" goto PYTHON_FOUND
 
 echo [*] Sistemde Python bulunamadi. Otomatik Python kurulumu baslatiliyor...
-goto AUTO_INSTALL_PYTHON
+goto AUTO_INSTALL_PORTABLE_PYTHON
 
-:AUTO_INSTALL_PYTHON
-set "PY_ARCH=-amd64"
-if /i "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set "PY_ARCH="
+:AUTO_INSTALL_PORTABLE_PYTHON
+set "NUGET_PKG=python"
+if /i "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set "NUGET_PKG=pythonx86"
 
 set "PY_VER_DL=3.12.8"
 if "%IS_LEGACY_WIN%"=="1" set "PY_VER_DL=3.8.10"
 
-set "PY_FILENAME=python-%PY_VER_DL%%PY_ARCH%.exe"
-set "PY_URL=https://www.python.org/ftp/python/%PY_VER_DL%/%PY_FILENAME%"
-set "INSTALLER_PATH=%TEMP%\%PY_FILENAME%"
+set "NUPKG_NAME=%NUGET_PKG%.%PY_VER_DL%.nupkg"
+set "PY_ZIP_URL=https://globalcdn.nuget.org/packages/%NUPKG_NAME%"
+set "PY_ZIP_PATH=%TEMP%\pory_python_%PY_VER_DL%.zip"
+set "PORTABLE_DIR=%~dp0py_portable"
 
-:: Eger daha onceden TEMP veya Downloads icinde tam boyutta indirilmis varsa dogrudan kullan
-call :VERIFY_DOWNLOAD "%INSTALLER_PATH%"
-if "%DL_OK%"=="1" goto RUN_PYTHON_INSTALLER
+echo [*] Resmi Python %PY_VER_DL% paketi indiriliyor...
+echo     Kaynak: %PY_ZIP_URL%
 
-call :VERIFY_DOWNLOAD "%USERPROFILE%\Downloads\%PY_FILENAME%"
-if "%DL_OK%"=="1" copy /y "%USERPROFILE%\Downloads\%PY_FILENAME%" "%INSTALLER_PATH%" >nul & goto RUN_PYTHON_INSTALLER
+:: Eger daha onceden TEMP veya Downloads icinde indirilmis varsa dogrudan kullan
+call :VERIFY_DOWNLOAD "%PY_ZIP_PATH%"
+if "%DL_OK%"=="1" goto EXTRACT_PORTABLE_PYTHON
 
-if "%IS_LEGACY_WIN%"=="1" goto DOWNLOAD_PYTHON_DIRECT
+call :VERIFY_DOWNLOAD "%USERPROFILE%\Downloads\%NUPKG_NAME%"
+if "%DL_OK%"=="1" copy /y "%USERPROFILE%\Downloads\%NUPKG_NAME%" "%PY_ZIP_PATH%" >nul & goto EXTRACT_PORTABLE_PYTHON
 
-where winget >nul 2>&1
-if errorlevel 1 goto DOWNLOAD_PYTHON_DIRECT
-
-echo [*] winget ile Python kuruluyor...
-winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
-call :DETECT_PYTHON
-if not "%PY_CMD%"=="" goto PYTHON_FOUND
-
-:DOWNLOAD_PYTHON_DIRECT
-echo [*] Resmi Python %PY_VER_DL% kurulum paketi indiriliyor...
-echo     Kaynak: %PY_URL%
-
-:: Yontem 1: curl.exe
+:: Yontem 1: curl.exe (Windows 10 / 11)
 where curl.exe >nul 2>&1
 if errorlevel 1 goto TRY_POWERSHELL_DL
 echo [*] Indiriliyor - curl...
-curl.exe -L -f -k -o "%INSTALLER_PATH%" "%PY_URL%"
-call :VERIFY_DOWNLOAD "%INSTALLER_PATH%"
-if "%DL_OK%"=="1" goto RUN_PYTHON_INSTALLER
+curl.exe -L -f -k -o "%PY_ZIP_PATH%" "%PY_ZIP_URL%"
+call :VERIFY_DOWNLOAD "%PY_ZIP_PATH%"
+if "%DL_OK%"=="1" goto EXTRACT_PORTABLE_PYTHON
 
-:: Yontem 2: PowerShell (.NET 4 CLR + TLS 1.2 zorlamasi ile Windows 7 uyumlu)
+:: Yontem 2: PowerShell (.NET 4 CLR + TLS 1.2 — Windows 7 PowerShell 2.0 uyumlu)
 :TRY_POWERSHELL_DL
 echo [*] Indiriliyor - PowerShell TLS 1.2...
 set "COMPLUS_Version=v4.0.30319"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072; [Net.ServicePointManager]::ServerCertificateValidationCallback = {$true}; (New-Object System.Net.WebClient).DownloadFile('%PY_URL%', '%INSTALLER_PATH%')" >nul 2>&1
-call :VERIFY_DOWNLOAD "%INSTALLER_PATH%"
-if "%DL_OK%"=="1" goto RUN_PYTHON_INSTALLER
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Enum]::ToObject([Net.SecurityProtocolType], 3072); (New-Object System.Net.WebClient).DownloadFile('%PY_ZIP_URL%', '%PY_ZIP_PATH%')" >nul 2>&1
+call :VERIFY_DOWNLOAD "%PY_ZIP_PATH%"
+if "%DL_OK%"=="1" goto EXTRACT_PORTABLE_PYTHON
 
-:: Yontem 3: certutil.exe
+:: Yontem 3: certutil.exe (HKCU TLS 1.2 kaydi ile Windows 7 uyumlu)
 :TRY_CERTUTIL_DL
 echo [*] Indiriliyor - certutil...
-certutil.exe -urlcache -split -f "%PY_URL%" "%INSTALLER_PATH%" >nul 2>&1
-call :VERIFY_DOWNLOAD "%INSTALLER_PATH%"
-if "%DL_OK%"=="1" goto RUN_PYTHON_INSTALLER
+certutil.exe -urlcache -split -f "%PY_ZIP_URL%" "%PY_ZIP_PATH%" >nul 2>&1
+call :VERIFY_DOWNLOAD "%PY_ZIP_PATH%"
+if "%DL_OK%"=="1" goto EXTRACT_PORTABLE_PYTHON
 
-:: Yontem 4: bitsadmin.exe
-:TRY_BITS_DL
-echo [*] Indiriliyor - bitsadmin...
-bitsadmin.exe /transfer "PoryPythonSetup" /download /priority FOREGROUND "%PY_URL%" "%INSTALLER_PATH%" >nul 2>&1
-call :VERIFY_DOWNLOAD "%INSTALLER_PATH%"
-if "%DL_OK%"=="1" goto RUN_PYTHON_INSTALLER
-
-:: Yontem 5: Windows 7 TLS 1.2 eksikliginde Tarayici (Chrome/Chromium) uzerinden otomatik indirme ve izleme
+:: Yontem 4: Tarayici (Chrome/Chromium) uzerinden otomatik indirme ve Downloads klasorunu izleme
 :TRY_BROWSER_DL
 echo.
-echo [!] Windows arka plan servisi eski SSL/TLS surumu nedeniyle baglanamadi.
-echo [*] Kurulum paketi varsayilan tarayiciniz (Chrome/Chromium) uzerinden otomatik indiriliyor...
-start "" "%PY_URL%"
-echo [*] Indirilenler (%USERPROFILE%\Downloads\%PY_FILENAME%) klasoru bekleniyor...
+echo [!] Windows arka plan servisi eski SSL/TLS sertifikasi nedeniyle baglanamadi.
+echo [*] Python paketi varsayilan tarayiciniz (Chrome/Chromium) uzerinden otomatik indiriliyor...
+start "" "%PY_ZIP_URL%"
+echo [*] Indirilenler (%USERPROFILE%\Downloads\%NUPKG_NAME%) bekleniyor...
 echo     (Tarayicida indirme tamamlandigi anda kurulum otomatik devam edecektir)
 
 set /a "WAIT_COUNT=0"
 :WAIT_BROWSER_LOOP
 ping 127.0.0.1 -n 3 >nul 2>&1
 set /a "WAIT_COUNT+=1"
-if exist "%USERPROFILE%\Downloads\%PY_FILENAME%.crdownload" goto WAIT_BROWSER_LOOP
-if exist "%USERPROFILE%\Downloads\%PY_FILENAME%.part" goto WAIT_BROWSER_LOOP
-if exist "%USERPROFILE%\Downloads\%PY_FILENAME%" goto CHECK_BROWSER_FILE
+if exist "%USERPROFILE%\Downloads\%NUPKG_NAME%.crdownload" goto WAIT_BROWSER_LOOP
+if exist "%USERPROFILE%\Downloads\%NUPKG_NAME%.part" goto WAIT_BROWSER_LOOP
+if exist "%USERPROFILE%\Downloads\%NUPKG_NAME%" goto CHECK_BROWSER_FILE
+if exist "%USERPROFILE%\Desktop\%NUPKG_NAME%" goto CHECK_DESKTOP_FILE
 if %WAIT_COUNT% LSS 150 goto WAIT_BROWSER_LOOP
 
-echo [-] Indirme zaman asimina ugradi. Lutfen Python'u kurup install.bat'i tekrar acin.
+echo [-] Indirme zaman asimina ugradi. Lutfen internet baglantinizi kontrol edin.
 pause
 exit /b 1
 
 :CHECK_BROWSER_FILE
-call :VERIFY_DOWNLOAD "%USERPROFILE%\Downloads\%PY_FILENAME%"
+call :VERIFY_DOWNLOAD "%USERPROFILE%\Downloads\%NUPKG_NAME%"
 if "%DL_OK%"=="0" goto WAIT_BROWSER_LOOP
-copy /y "%USERPROFILE%\Downloads\%PY_FILENAME%" "%INSTALLER_PATH%" >nul 2>&1
-echo [+] Indirme tamamlandi! Kuruluma geciliyor...
-goto RUN_PYTHON_INSTALLER
+copy /y "%USERPROFILE%\Downloads\%NUPKG_NAME%" "%PY_ZIP_PATH%" >nul 2>&1
+echo [+] Indirme tamamlandi!
+goto EXTRACT_PORTABLE_PYTHON
 
-:RUN_PYTHON_INSTALLER
-echo [*] Python %PY_VER_DL% kuruluyor ve PATH'e ekleniyor, lutfen bekleyin...
-start /wait "" "%INSTALLER_PATH%" /passive InstallAllUsers=0 PrependPath=1 Include_test=0 SimpleInstall=1
+:CHECK_DESKTOP_FILE
+call :VERIFY_DOWNLOAD "%USERPROFILE%\Desktop\%NUPKG_NAME%"
+if "%DL_OK%"=="0" goto WAIT_BROWSER_LOOP
+copy /y "%USERPROFILE%\Desktop\%NUPKG_NAME%" "%PY_ZIP_PATH%" >nul 2>&1
+echo [+] Indirme tamamlandi!
+goto EXTRACT_PORTABLE_PYTHON
 
-call :DETECT_PYTHON
-if not "%PY_CMD%"=="" goto CLEAN_INSTALLER_AND_CONT
+:EXTRACT_PORTABLE_PYTHON
+echo [*] Python %PY_VER_DL% proje dizinine cikartiliyor, lutfen bekleyin...
+if exist "%PORTABLE_DIR%" rmdir /s /q "%PORTABLE_DIR%" >nul 2>&1
+mkdir "%PORTABLE_DIR%" >nul 2>&1
 
-echo [*] Otomatik kurulum penceresi aciliyor, lutfen ekrandaki kurulumu onaylayin...
-start /wait "" "%INSTALLER_PATH%" PrependPath=1 Include_test=0
-call :DETECT_PYTHON
-if not "%PY_CMD%"=="" goto CLEAN_INSTALLER_AND_CONT
+:: Cikartma Yontemi 1: tar.exe (Windows 10 / 11)
+if exist "%SystemRoot%\System32\tar.exe" "%SystemRoot%\System32\tar.exe" -xf "%PY_ZIP_PATH%" -C "%PORTABLE_DIR%" >nul 2>&1
+if exist "%PORTABLE_PY%" goto PORTABLE_READY
 
-echo [-] Python kurulumu tamamlanamadi veya iptal edildi.
+:: Cikartma Yontemi 2: .NET 4.5+ ZipFile (Hizli ve sessiz)
+set "COMPLUS_Version=v4.0.30319"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('%PY_ZIP_PATH%', '%PORTABLE_DIR%')" >nul 2>&1
+if exist "%PORTABLE_PY%" goto PORTABLE_READY
+
+:: Cikartma Yontemi 3: Windows Shell.Application VBScript (Tum Windows 7 / 8 / 10 / 11 surumlerinde %100 calisir)
+set "VBS_UNZIP=%TEMP%\pory_unzip.vbs"
+echo Set fso = CreateObject("Scripting.FileSystemObject")> "%VBS_UNZIP%"
+echo Set sh = CreateObject("Shell.Application")>> "%VBS_UNZIP%"
+echo Set src = sh.NameSpace(fso.GetAbsolutePathName(WScript.Arguments(0)))>> "%VBS_UNZIP%"
+echo Set dst = sh.NameSpace(fso.GetAbsolutePathName(WScript.Arguments(1)))>> "%VBS_UNZIP%"
+echo dst.CopyHere src.Items, 20>> "%VBS_UNZIP%"
+cscript //NoLogo "%VBS_UNZIP%" "%PY_ZIP_PATH%" "%PORTABLE_DIR%" >nul 2>&1
+del /f /q "%VBS_UNZIP%" >nul 2>&1
+if exist "%PORTABLE_PY%" goto PORTABLE_READY
+
+echo [-] Python paketi cikartilamadi!
 pause
 exit /b 1
 
-:CLEAN_INSTALLER_AND_CONT
-del /f /q "%INSTALLER_PATH%" >nul 2>&1
-goto PYTHON_FOUND
+:PORTABLE_READY
+del /f /q "%PY_ZIP_PATH%" >nul 2>&1
+call :DETECT_PYTHON
+if not "%PY_CMD%"=="" goto PYTHON_FOUND
+
+echo [-] Python calistirilamadi.
+pause
+exit /b 1
 
 :PYTHON_FOUND
 for /f "delims=" %%v in ('%PY_CMD% -c "import sys; print(str(sys.version_info[0])+'.'+str(sys.version_info[1])+'.'+str(sys.version_info[2]))"') do set "PY_VER=%%v"
 echo [+] Python hazir: Python %PY_VER%
 
-:: 3. Sanal Ortam ve Gerekli Tum Kutuphanelerin / Araclarin Kurulumu
+:: 3. Sanal Ortam / Portable Ortam ve Gerekli Tum Kutuphanelerin Kurulumu
 :SETUP_ENV
+if exist "%PORTABLE_PY%" goto USE_PORTABLE_ENV
 if exist "%VENV_PY%" goto CHECK_DEPS
 
 echo [*] Sanal ortam (venv) olusturuluyor...
 %PY_CMD% -m venv venv
 if exist "%VENV_PY%" goto VENV_CREATED
 
-echo [!] Sanal ortam olusturulamadi, dogrudan sistem Python'u kullanilacak.
+echo [!] Sanal ortam olusturulamadi, dogrudan mevcut Python kullanilacak.
 set "VENV_PY=%PY_CMD%"
-goto INSTALL_DEPS_DIRECT
+goto CHECK_DEPS
+
+:USE_PORTABLE_ENV
+set "VENV_PY=%PORTABLE_PY%"
+goto CHECK_DEPS
 
 :VENV_CREATED
 echo [+] Sanal ortam olusturuldu: %CD%\venv
@@ -194,28 +215,20 @@ echo [+] Sanal ortam olusturuldu: %CD%\venv
 if not errorlevel 1 goto DEPS_ALREADY_OK
 
 :INSTALL_DEPS
-echo [*] pip ve temel yapilandirma araclari guncelleniyor...
-"%VENV_PY%" -m pip install --upgrade pip setuptools wheel
+echo [*] pip, setuptools ve wheel hazirlaniyor...
+"%VENV_PY%" -m pip --version >nul 2>&1
+if errorlevel 1 "%VENV_PY%" -m ensurepip >nul 2>&1
+"%VENV_PY%" -m pip install --upgrade "pip<25.0" "setuptools<75.0" wheel --no-warn-script-location
 echo [*] poryosint kutuphaneleri (requirements.txt) kuruluyor...
-"%VENV_PY%" -m pip install -r requirements.txt
-if errorlevel 1 goto INSTALL_DEPS_DIRECT
+"%VENV_PY%" -m pip install -r requirements.txt --no-warn-script-location
+if errorlevel 1 goto DEPS_FAIL
 echo [*] Yardimci OSINT araci (holehe) kuruluyor...
-"%VENV_PY%" -m pip install holehe >nul 2>&1
+"%VENV_PY%" -m pip install holehe --no-warn-script-location >nul 2>&1
 echo [+] Tum gerekli kutuphaneler ve araclar basariyla kuruldu!
 goto FINALIZE_SETUP
 
 :DEPS_ALREADY_OK
 echo [+] Tum gerekli kutuphaneler ve araclar hazir.
-goto FINALIZE_SETUP
-
-:INSTALL_DEPS_DIRECT
-echo [*] Kutuphaneler dogrudan sistem Python ortamina yukleniyor...
-set "VENV_PY=%PY_CMD%"
-%PY_CMD% -m pip install --upgrade pip setuptools wheel
-%PY_CMD% -m pip install -r requirements.txt
-if errorlevel 1 goto DEPS_FAIL
-%PY_CMD% -m pip install holehe >nul 2>&1
-echo [+] Kutuphaneler ve araclar basariyla yuklendi!
 goto FINALIZE_SETUP
 
 :DEPS_FAIL
@@ -228,13 +241,12 @@ exit /b 1
 if not exist "config.yaml" if exist "config.example.yaml" copy /y "config.example.yaml" "config.yaml" >nul
 if not exist "reports" mkdir "reports"
 
-if exist "pory.bat" goto CHECK_CLI_ARGS
 echo @echo off> "pory.bat"
 echo chcp 65001 ^>nul 2^>^&1>> "pory.bat"
 echo cd /d "%%~dp0">> "pory.bat"
-echo if exist "%%~dp0venv\Scripts\python.exe" "%%~dp0venv\Scripts\python.exe" "%%~dp0poryosint.py" %%*>> "pory.bat"
-echo if not exist "%%~dp0venv\Scripts\python.exe" python "%%~dp0poryosint.py" %%*>> "pory.bat"
-echo [+] Hizli baslatici olusturuldu: pory.bat
+echo if exist "%%~dp0py_portable\tools\python.exe" "%%~dp0py_portable\tools\python.exe" "%%~dp0poryosint.py" %%* ^& exit /b>> "pory.bat"
+echo if exist "%%~dp0venv\Scripts\python.exe" "%%~dp0venv\Scripts\python.exe" "%%~dp0poryosint.py" %%* ^& exit /b>> "pory.bat"
+echo python "%%~dp0poryosint.py" %%*>> "pory.bat"
 
 :CHECK_CLI_ARGS
 if /i "%~1"=="--install-only" goto EXIT_INSTALL_ONLY
@@ -315,9 +327,9 @@ goto MENU
 :REINSTALL_DEPS
 echo.
 echo [*] Kutuphaneler yeniden yukleniyor...
-"%VENV_PY%" -m pip install --upgrade pip setuptools wheel
-"%VENV_PY%" -m pip install --upgrade --force-reinstall -r requirements.txt
-"%VENV_PY%" -m pip install --upgrade holehe >nul 2>&1
+"%VENV_PY%" -m pip install --upgrade "pip<25.0" "setuptools<75.0" wheel --no-warn-script-location
+"%VENV_PY%" -m pip install --upgrade --force-reinstall -r requirements.txt --no-warn-script-location
+"%VENV_PY%" -m pip install --upgrade holehe --no-warn-script-location >nul 2>&1
 echo [+] Kutuphaneler guncellendi.
 goto MENU
 
@@ -326,7 +338,7 @@ echo.
 echo [+] Iyi calismalar! Istediginiz zaman install.bat veya pory.bat ile baslatabilirsiniz.
 exit /b 0
 
-:: Alt Yordam: Indirilen kurulum dosyasinin 0-bayt veya bozuk olmadigini dogrula (>= 10 MB)
+:: Alt Yordam: Indirilen paketin en az 10 MB oldugunu dogrula (0-bayt dosyalari sil)
 :VERIFY_DOWNLOAD
 set "DL_OK=0"
 if "%~1"=="" exit /b 1
@@ -335,7 +347,6 @@ set "DL_SIZE=0"
 for %%A in ("%~1") do set "DL_SIZE=%%~zA"
 if "%DL_SIZE%"=="" goto DELETE_BAD_DL
 if "%DL_SIZE%"=="0" goto DELETE_BAD_DL
-:: Dosya boyutu en az 8 basamakli (>= 10.000.000 bayt ~ 10 MB) olmali
 if "%DL_SIZE:~7,1%"=="" goto DELETE_BAD_DL
 set "DL_OK=1"
 exit /b 0
@@ -344,9 +355,12 @@ exit /b 0
 del /f /q "%~1" >nul 2>&1
 exit /b 1
 
-:: Alt Yordam: Python Yolu Tespiti
+:: Alt Yordam: Python Yolu Tespiti (Once proje ici py_portable, sonra PATH ve standart dizinler)
 :DETECT_PYTHON
 set "PY_CMD="
+call :TRY_PY_BIN "%~dp0py_portable\tools\python.exe"
+if not "%PY_CMD%"=="" exit /b 0
+
 python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
 if not errorlevel 1 set "PY_CMD=python"
 if not "%PY_CMD%"=="" exit /b 0

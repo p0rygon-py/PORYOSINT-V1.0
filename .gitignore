@@ -231,3 +231,4 @@ reports/*
 !reports/.gitkeep
 pory
 pory.bat
+py_portable/
