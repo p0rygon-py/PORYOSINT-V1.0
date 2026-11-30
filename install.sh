@@ -23,7 +23,7 @@ REPO_URL="https://github.com/p0rygon-py/PORYOSINT-V1.0.git"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-MODE="interactive"
+MODE="auto-launch"
 USE_VENV=1
 INSTALL_EXTRAS=0
 FORCE_REINSTALL=0
@@ -33,6 +33,10 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --install-only|--no-run)
             MODE="install-only"
+            shift
+            ;;
+        --menu)
+            MODE="menu"
             shift
             ;;
         --system|--no-venv)
@@ -210,19 +214,22 @@ setup_python_environment() {
         PIP_EXEC="$SCRIPT_DIR/venv/bin/pip"
 
         if [[ $FORCE_REINSTALL -eq 1 ]] || ! "$PY_EXEC" -c "import rich, httpx, dns, whois, PIL, numpy, bs4, lxml, pypdf, exifread, phonenumbers, networkx, yaml, fastapi, uvicorn, pydantic" >/dev/null 2>&1; then
-            info "pip güncelleniyor ve Python bağımlılıkları (requirements.txt) kuruluyor..."
-            "$PY_EXEC" -m pip install --upgrade pip
+            info "pip güncelleniyor ve Python bağımlılıkları (requirements.txt + holehe) kuruluyor..."
+            "$PY_EXEC" -m pip install --upgrade pip setuptools wheel
             "$PIP_EXEC" install -r requirements.txt
-            success "Tüm Python kütüphaneleri sanal ortama başarıyla yüklendi."
+            "$PIP_EXEC" install holehe >/dev/null 2>&1 || true
+            success "Tüm Python kütüphaneleri ve yardımcı araçlar başarıyla yüklendi."
         else
             success "Tüm Python kütüphaneleri zaten kurulu ve hazır."
         fi
     else
         info "Python bağımlılıkları sisteme yükleniyor..."
         if python3 -m pip install -r requirements.txt --break-system-packages 2>/dev/null; then
+            python3 -m pip install holehe --break-system-packages >/dev/null 2>&1 || true
             success "Kütüphaneler (--break-system-packages ile) kuruldu."
         else
             python3 -m pip install -r requirements.txt
+            python3 -m pip install holehe >/dev/null 2>&1 || true
             success "Kütüphaneler kuruldu."
         fi
     fi
@@ -347,7 +354,7 @@ if [[ $INSTALL_EXTRAS -eq 1 ]]; then
     install_optional_tools
 fi
 
-if [[ ${#PASS_ARGS[@]} -gt 0 && "$MODE" == "interactive" ]]; then
+if [[ ${#PASS_ARGS[@]} -gt 0 && "$MODE" == "auto-launch" ]]; then
     exec "$PY_EXEC" poryosint.py "${PASS_ARGS[@]}"
 fi
 
@@ -357,7 +364,10 @@ case "$MODE" in
         success "poryosint v1.0 kurulumu başarıyla tamamlandı!"
         echo -e "  Başlatmak için: ${WHITE}./pory${NC} veya ${WHITE}$PY_EXEC poryosint.py${NC}"
         ;;
-    tui)
+    tui|auto-launch)
+        echo ""
+        success "Kurulum tamamlandı! poryosint başlatılıyor..."
+        echo ""
         exec "$PY_EXEC" poryosint.py "${PASS_ARGS[@]}"
         ;;
     webui)
@@ -366,7 +376,7 @@ case "$MODE" in
     dorkweb)
         exec "$PY_EXEC" poryosint.py dorkweb "${PASS_ARGS[@]}"
         ;;
-    interactive|*)
+    menu|interactive|*)
         interactive_menu
         ;;
 esac
