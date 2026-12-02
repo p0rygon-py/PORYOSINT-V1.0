@@ -125,16 +125,25 @@ C) macOS KURULUMU
 D) ANDROID (TERMUX) KURULUMU
 --------------------------------------------------------------------------------
 
-1. Termux paketlerini ve görüntü/XML derleme kütüphanelerini kurun:
-   pkg update && pkg upgrade -y
-   pkg install -y python libxml2 libxslt libjpeg-turbo
+★ OTOMATİK KOLAY KURULUM (Tek Komut - Önerilen):
+   Proje klasörüne girip kurulum betiğini çalıştırın (Termux'a özel ön-derlenmiş
+   paketleri ve TUR wheel deposunu otomatik ayarlar):
+   chmod +x install.sh && ./install.sh
 
-2. Klasöre girip Python kütüphanelerini yükleyin:
+Manuel kurulum yapmak isterseniz:
+1. Termux paketlerini ve ön-derlenmiş Python modüllerini kurun:
+   pkg update -y
+   pkg install -y python git clang libjpeg-turbo libxml2 libxslt zlib libpng libffi openssl file whois
+   pkg install -y python-numpy python-pillow python-lxml python-cryptography tur-repo
+   pkg update -y && pkg install -y python-pydantic-core
+
+2. Klasöre girip Python kütüphanelerini (TUR wheel deposu ile) yükleyin:
    cd poryosint
-   pip install -r requirements.txt
+   pip install --extra-index-url https://termux-user-repository.github.io/pypi/ -r requirements.txt
 
 3. Aracı başlatın:
-   python poryosint.py
+   python3 poryosint.py
+   (Tor kullanmak için: `pkg install -y tor && tor &`)
 
 
 ================================================================================

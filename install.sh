@@ -27,6 +27,10 @@ MODE="auto-launch"
 USE_VENV=1
 INSTALL_EXTRAS=0
 FORCE_REINSTALL=0
+IS_TERMUX=0
+if [[ -n "${PREFIX:-}" && "${PREFIX}" == *"com.termux"* ]] || [[ -n "${TERMUX_VERSION:-}" ]]; then
+    IS_TERMUX=1
+fi
 PASS_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -115,7 +119,10 @@ ensure_project_files() {
         warn "Bulunulan dizinde poryosint dosyaları tespit edilemedi."
         if ! command -v git >/dev/null 2>&1; then
             info "Git kuruluyor..."
-            if command -v apt-get >/dev/null 2>&1; then
+            if [[ $IS_TERMUX -eq 1 ]]; then
+                pkg update -y || true
+                pkg install -y git
+            elif command -v apt-get >/dev/null 2>&1; then
                 run_privileged apt-get update -y && run_privileged apt-get install -y git
             elif command -v pacman >/dev/null 2>&1; then
                 run_privileged pacman -Sy --noconfirm git
@@ -134,10 +141,15 @@ ensure_project_files() {
 # 2. Sistem ve Python 3.10+ paketlerinin kontrolü
 ensure_system_packages() {
     # Termux kontrolü
-    if [[ -n "${PREFIX:-}" && "${PREFIX}" == *"com.termux"* ]]; then
+    if [[ $IS_TERMUX -eq 1 ]]; then
         info "Android (Termux) ortamı tespit edildi."
-        pkg update -y && pkg upgrade -y
-        pkg install -y python libxml2 libxslt libjpeg-turbo git
+        pkg update -y || true
+        info "Termux temel ve ön-derlenmiş Python paketleri kuruluyor..."
+        pkg install -y python git clang binutils pkg-config libjpeg-turbo libxml2 libxslt zlib libpng libffi openssl file whois || true
+        pkg install -y python-numpy python-pillow python-lxml python-cryptography || true
+        pkg install -y tur-repo exiftool 2>/dev/null || true
+        pkg update -y >/dev/null 2>&1 || true
+        pkg install -y python-pydantic-core 2>/dev/null || true
         USE_VENV=0
         return
     fi
@@ -223,14 +235,33 @@ setup_python_environment() {
             success "Tüm Python kütüphaneleri zaten kurulu ve hazır."
         fi
     else
-        info "Python bağımlılıkları sisteme yükleniyor..."
-        if python3 -m pip install -r requirements.txt --break-system-packages 2>/dev/null; then
-            python3 -m pip install holehe --break-system-packages >/dev/null 2>&1 || true
-            success "Kütüphaneler (--break-system-packages ile) kuruldu."
+        if [[ $IS_TERMUX -eq 1 ]]; then
+            if [[ $FORCE_REINSTALL -eq 1 ]] || ! python3 -c "import rich, httpx, dns, whois, PIL, numpy, bs4, pypdf, exifread, phonenumbers, networkx, yaml, fastapi, uvicorn, pydantic" >/dev/null 2>&1; then
+                info "Termux için Python bağımlılıkları yükleniyor (TUR wheel deposu aktif)..."
+                local tur_idx="https://termux-user-repository.github.io/pypi/"
+                if ! python3 -m pip install --extra-index-url "$tur_idx" -r requirements.txt; then
+                    warn "Bazı paketler ön-derlenmiş olarak bulunamadı, Rust/derleme araçları ile tekrar deneniyor..."
+                    pkg install -y rust maturin 2>/dev/null || true
+                    if ! python3 -m pip install --extra-index-url "$tur_idx" -r requirements.txt; then
+                        warn "WebUI (pydantic/fastapi) kurulumu tamamlanamadı; çekirdek TUI/CLI bağımlılıkları kuruluyor..."
+                        python3 -m pip install --extra-index-url "$tur_idx" rich httpx dnspython python-whois Pillow numpy beautifulsoup4 pypdf ExifRead phonenumbers networkx PyYAML
+                    fi
+                fi
+                python3 -m pip install holehe >/dev/null 2>&1 || true
+                success "Termux Python kütüphaneleri hazır."
+            else
+                success "Tüm Python kütüphaneleri zaten kurulu ve hazır."
+            fi
         else
-            python3 -m pip install -r requirements.txt
-            python3 -m pip install holehe >/dev/null 2>&1 || true
-            success "Kütüphaneler kuruldu."
+            info "Python bağımlılıkları sisteme yükleniyor..."
+            if python3 -m pip install -r requirements.txt --break-system-packages 2>/dev/null; then
+                python3 -m pip install holehe --break-system-packages >/dev/null 2>&1 || true
+                success "Kütüphaneler (--break-system-packages ile) kuruldu."
+            else
+                python3 -m pip install -r requirements.txt
+                python3 -m pip install holehe >/dev/null 2>&1 || true
+                success "Kütüphaneler kuruldu."
+            fi
         fi
     fi
 }
@@ -265,6 +296,13 @@ EOF
 install_optional_tools() {
     echo ""
     info "Opsiyonel yardımcı OSINT araçları kuruluyor (Tor, Holehe, Subfinder)..."
+    if [[ $IS_TERMUX -eq 1 ]]; then
+        pkg install -y tor exiftool 2>/dev/null || true
+        python3 -m pip install holehe || warn "Holehe kurulamadı."
+        info "Termux'ta Tor servisini arka planda başlatmak için: tor &"
+        success "Opsiyonel araçların kurulumu tamamlandı."
+        return
+    fi
     if command -v apt-get >/dev/null 2>&1; then
         run_privileged apt-get update -y
         run_privileged apt-get install -y tor
