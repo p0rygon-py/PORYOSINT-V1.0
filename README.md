@@ -28,9 +28,8 @@
 
 ## Kurulum
 
-### Tek Komutla Kolay Kurulum (Önerilen)
+### 1. Linux & macOS (Tek Komutla Kolay Kurulum)
 
-**Linux / macOS / Termux:**
 ```bash
 git clone https://github.com/p0rygon-py/PORYOSINT-V1.0.git
 cd PORYOSINT-V1.0
@@ -38,13 +37,52 @@ chmod +x install.sh
 ./install.sh
 ```
 
-**Windows (Windows 10 / 11):**
+> **Not:** Kali Linux veya güncel Ubuntu/Debian sistemlerde doğrudan sisteme kurulum için:
+> `./install.sh --system` veya `pip3 install -r requirements.txt --break-system-packages`
+
+### 2. Android (Termux) Kurulumu
+
+Termux'u **F-Droid** veya resmi GitHub sürümünden kurduktan sonra aşağıdaki adımlarla doğrudan çalıştırabilirsiniz.
+
+**Otomatik Kurulum (Önerilen):**
+```bash
+pkg update -y && pkg install -y git
+git clone https://github.com/p0rygon-py/PORYOSINT-V1.0.git
+cd PORYOSINT-V1.0
+chmod +x install.sh
+./install.sh
+```
+> `install.sh` Termux ortamını otomatik algılar; ön-derlenmiş `python-numpy`, `python-pillow`, `python-lxml`, `python-cryptography`, `tur-repo` paketlerini ve TUR wheel deposunu kendisi kurar.
+
+**Manuel Termux Kurulumu:**
+```bash
+pkg update -y
+pkg install -y python git clang libjpeg-turbo libxml2 libxslt zlib libpng libffi openssl file whois
+pkg install -y python-numpy python-pillow python-lxml python-cryptography tur-repo
+pkg update -y && pkg install -y python-pydantic-core
+
+git clone https://github.com/p0rygon-py/PORYOSINT-V1.0.git
+cd PORYOSINT-V1.0
+pip install --extra-index-url https://termux-user-repository.github.io/pypi/ -r requirements.txt
+python3 poryosint.py
+```
+
+**Termux Kullanım İpuçları:**
+- **Hızlı Başlatma:** İlk kurulum sonrası aracı `./pory` veya `python3 poryosint.py` ile açabilirsiniz. Lisans anahtarınız ilk aktivasyonda cihaza kalıcı olarak kilitlenir; çıkış yapıp tekrar girdiğinizde yeniden anahtar istemez.
+- **Telefon Ekranı Arayüzü:** Termux algılandığında kompakt logo, net numaralı mobil menü (`[01]`–`[15]`, `[00]`) ve dar ekrana uyumlu tablolar otomatik açılır.
+- **Galeri / PDF Dosyalarına Erişim:** Telefonunuzdaki fotoğraf ve dokümanları (`image` / `doc`) taramak için bir kez `termux-setup-storage` komutunu çalıştırın (dosyalar `~/storage/shared/` altında erişilir).
+- **Web Paneli (Mobil Tarayıcı):** `python3 poryosint.py webui` başlattıktan sonra telefonunuzdaki tarayıcıdan `http://127.0.0.1:8090` adresine girebilirsiniz.
+- **Tor Desteği (Opsiyonel):** `pkg install -y tor && tor &`
+- **Güncelleme:** `cd PORYOSINT-V1.0 && git pull`
+
+### 3. Windows (Windows 10 / 11)
+
 Proje klasöründeki `install.bat` dosyasına çift tıklayın veya CMD/PowerShell üzerinden çalıştırın:
 ```bat
 install.bat
 ```
 
-### Manuel Kurulum
+### 4. Manuel Kurulum (Linux / macOS — Sanal Ortam)
 
 ```bash
 git clone https://github.com/p0rygon-py/PORYOSINT-V1.0.git
@@ -54,9 +92,6 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
-
-> **Not:** Kali Linux veya güncel Ubuntu/Debian sistemlerde doğrudan kurulum için:
-> `./install.sh --system` veya `pip3 install -r requirements.txt --break-system-packages`
 
 ---
 
