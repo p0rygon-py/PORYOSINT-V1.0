@@ -90,6 +90,14 @@ done
 
 print_banner() {
     clear 2>/dev/null || true
+    if [[ $IS_TERMUX -eq 1 ]]; then
+        echo -e "${BRED}========================================${NC}"
+        echo -e "${WHITE} poryosint v1.0 ${DIM}//${NC} ${BRED}OSINT & DFIR${NC}"
+        echo -e "${DIM} dev: p0rygon & esrarcash (Termux)${NC}"
+        echo -e "${BRED}========================================${NC}"
+        echo ""
+        return
+    fi
     echo -e "${BRED}================================================================================${NC}"
     echo -e "${WHITE}  poryosint v1.0 ${DIM}//${NC} ${BRED}OSINT, Multi-Hop Recon & DFIR Framework${NC}"
     echo -e "${DIM}  dev: p0rygon & esrarcash  |  we are p0rygon${NC}"
@@ -326,20 +334,34 @@ install_optional_tools() {
 interactive_menu() {
     while true; do
         echo ""
-        echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
-        echo -e "${WHITE}  KURULUM TAMAMLANDI — BAŞLATMA MENÜSÜ${NC}"
-        echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
-        echo -e "  ${BRED}[1]${NC} İnteraktif Terminal Arayüzünü Başlat ${DIM}(TUI Konsolu)${NC}"
-        echo -e "  ${BRED}[2]${NC} Web Panelini Başlat ${DIM}(WebUI — http://127.0.0.1:8090)${NC}"
-        echo -e "  ${BRED}[3]${NC} Dork & Tor (.onion) Web Panelini Başlat ${DIM}(http://127.0.0.1:8091)${NC}"
-        echo -e "  ${BRED}[4]${NC} Cihaz Kimliği (HWID) ve Lisans Durumunu Göster"
-        echo -e "  ${BRED}[5]${NC} Opsiyonel Ek Araçları Kur ${DIM}(Tor Servisi, Holehe, Subfinder)${NC}"
-        echo -e "  ${BRED}[6]${NC} Kütüphaneleri Güncelle / Yeniden Kur"
-        echo -e "  ${BRED}[0]${NC} Çıkış"
-        echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
-        echo -e "  ${DIM}İpucu: Daha sonra doğrudan '${WHITE}./pory${DIM}' veya '${WHITE}./install.sh${DIM}' yazarak başlatabilirsiniz.${NC}"
+        if [[ $IS_TERMUX -eq 1 ]]; then
+            echo -e "${BRED}----------------------------------------${NC}"
+            echo -e "${WHITE} KURULUM TAMAM — BAŞLATMA MENÜSÜ${NC}"
+            echo -e "${BRED}----------------------------------------${NC}"
+            echo -e " ${BRED}[1]${NC} Terminal Arayüzü ${DIM}(TUI)${NC}"
+            echo -e " ${BRED}[2]${NC} Web Paneli ${DIM}(127.0.0.1:8090)${NC}"
+            echo -e " ${BRED}[3]${NC} Dork & Tor Panel ${DIM}(:8091)${NC}"
+            echo -e " ${BRED}[4]${NC} HWID & Lisans Durumu"
+            echo -e " ${BRED}[5]${NC} Ek Araçlar ${DIM}(Tor/Holehe)${NC}"
+            echo -e " ${BRED}[6]${NC} Kütüphaneleri Güncelle"
+            echo -e " ${BRED}[0]${NC} Çıkış"
+            echo -e "${BRED}----------------------------------------${NC}"
+        else
+            echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
+            echo -e "${WHITE}  KURULUM TAMAMLANDI — BAŞLATMA MENÜSÜ${NC}"
+            echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
+            echo -e "  ${BRED}[1]${NC} İnteraktif Terminal Arayüzünü Başlat ${DIM}(TUI Konsolu)${NC}"
+            echo -e "  ${BRED}[2]${NC} Web Panelini Başlat ${DIM}(WebUI — http://127.0.0.1:8090)${NC}"
+            echo -e "  ${BRED}[3]${NC} Dork & Tor (.onion) Web Panelini Başlat ${DIM}(http://127.0.0.1:8091)${NC}"
+            echo -e "  ${BRED}[4]${NC} Cihaz Kimliği (HWID) ve Lisans Durumunu Göster"
+            echo -e "  ${BRED}[5]${NC} Opsiyonel Ek Araçları Kur ${DIM}(Tor Servisi, Holehe, Subfinder)${NC}"
+            echo -e "  ${BRED}[6]${NC} Kütüphaneleri Güncelle / Yeniden Kur"
+            echo -e "  ${BRED}[0]${NC} Çıkış"
+            echo -e "${BRED}--------------------------------------------------------------------------------${NC}"
+            echo -e "  ${DIM}İpucu: Daha sonra doğrudan '${WHITE}./pory${DIM}' veya '${WHITE}./install.sh${DIM}' yazarak başlatabilirsiniz.${NC}"
+        fi
         echo ""
-        read -rp "  Seçiminiz [1-6 / 0]: " choice
+        read -rp " Seçiminiz [1-6 / 0]: " choice
 
         case "${choice:-1}" in
             1)
